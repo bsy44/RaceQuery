@@ -499,7 +499,7 @@
       "Points": "0.0",
       "Laps": "0.0",
       "Time_ms": "nan",
-      "Tyre": "MEDIUM"
+      "Tyre": ""
     },
     {
       "DriverNumber": "1",
@@ -525,7 +525,7 @@
       "Points": "0.0",
       "Laps": "0.0",
       "Time_ms": "nan",
-      "Tyre": "HARD"
+      "Tyre": ""
     },
     {
       "DriverNumber": "5",
@@ -551,7 +551,7 @@
       "Points": "0.0",
       "Laps": "0.0",
       "Time_ms": "nan",
-      "Tyre": "HARD"
+      "Tyre": ""
     },
     {
       "DriverNumber": "23",
@@ -577,23 +577,10 @@
       "Points": "0.0",
       "Laps": "0.0",
       "Time_ms": "nan",
-      "Tyre": "HARD"
+      "Tyre": ""
     }
   ],
   "laps": [
-    {
-      "Driver": "NOR",
-      "LapNumber": "1.0",
-      "IsPersonalBest": "False",
-      "Compound": "HARD",
-      "TyreLife": "1.0",
-      "Stint": "1.0",
-      "LapTime_ms": "nan",
-      "Sector1Time_ms": "nan",
-      "Sector2Time_ms": "nan",
-      "Sector3Time_ms": "nan",
-      "TrackStatus": "12"
-    },
     {
       "Driver": "GAS",
       "LapNumber": "1.0",
@@ -4038,19 +4025,6 @@
       "Sector2Time_ms": "nan",
       "Sector3Time_ms": "nan",
       "TrackStatus": "124"
-    },
-    {
-      "Driver": "ALB",
-      "LapNumber": "1.0",
-      "IsPersonalBest": "False",
-      "Compound": "HARD",
-      "TyreLife": "1.0",
-      "Stint": "1.0",
-      "LapTime_ms": "nan",
-      "Sector1Time_ms": "nan",
-      "Sector2Time_ms": "nan",
-      "Sector3Time_ms": "nan",
-      "TrackStatus": "12"
     },
     {
       "Driver": "HUL",
@@ -8954,19 +8928,6 @@
       "TrackStatus": "1"
     },
     {
-      "Driver": "BOR",
-      "LapNumber": "1.0",
-      "IsPersonalBest": "False",
-      "Compound": "HARD",
-      "TyreLife": "1.0",
-      "Stint": "1.0",
-      "LapTime_ms": "nan",
-      "Sector1Time_ms": "nan",
-      "Sector2Time_ms": "nan",
-      "Sector3Time_ms": "nan",
-      "TrackStatus": "12"
-    },
-    {
       "Driver": "SAI",
       "LapNumber": "1.0",
       "IsPersonalBest": "False",
@@ -11853,19 +11814,6 @@
       "TrackStatus": "1"
     },
     {
-      "Driver": "PIA",
-      "LapNumber": "1.0",
-      "IsPersonalBest": "False",
-      "Compound": "MEDIUM",
-      "TyreLife": "1.0",
-      "Stint": "1.0",
-      "LapTime_ms": "nan",
-      "Sector1Time_ms": "nan",
-      "Sector2Time_ms": "nan",
-      "Sector3Time_ms": "nan",
-      "TrackStatus": "12"
-    },
-    {
       "Driver": "BEA",
       "LapNumber": "1.0",
       "IsPersonalBest": "False",
@@ -12596,12 +12544,6 @@
   ],
   "stints": [
     {
-      "Driver": "ALB",
-      "Stint": "1.0",
-      "Compound": "HARD",
-      "TyreLife": "1.0"
-    },
-    {
       "Driver": "ALO",
       "Stint": "1.0",
       "Compound": "HARD",
@@ -12634,12 +12576,6 @@
     {
       "Driver": "BEA",
       "Stint": "2.0",
-      "Compound": "HARD",
-      "TyreLife": "1.0"
-    },
-    {
-      "Driver": "BOR",
-      "Stint": "1.0",
       "Compound": "HARD",
       "TyreLife": "1.0"
     },
@@ -12758,12 +12694,6 @@
       "TyreLife": "1.0"
     },
     {
-      "Driver": "NOR",
-      "Stint": "1.0",
-      "Compound": "HARD",
-      "TyreLife": "1.0"
-    },
-    {
       "Driver": "OCO",
       "Stint": "1.0",
       "Compound": "HARD",
@@ -12791,12 +12721,6 @@
       "Driver": "PER",
       "Stint": "2.0",
       "Compound": "HARD",
-      "TyreLife": "1.0"
-    },
-    {
-      "Driver": "PIA",
-      "Stint": "1.0",
-      "Compound": "MEDIUM",
       "TyreLife": "1.0"
     },
     {

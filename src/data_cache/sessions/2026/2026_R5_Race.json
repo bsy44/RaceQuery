@@ -577,7 +577,7 @@
       "Points": "0.0",
       "Laps": "0.0",
       "Time_ms": "nan",
-      "Tyre": "MEDIUM"
+      "Tyre": ""
     }
   ],
   "laps": [
@@ -9019,19 +9019,6 @@
       "TrackStatus": "1"
     },
     {
-      "Driver": "LIN",
-      "LapNumber": "1.0",
-      "IsPersonalBest": "False",
-      "Compound": "MEDIUM",
-      "TyreLife": "1.0",
-      "Stint": "1.0",
-      "LapTime_ms": "nan",
-      "Sector1Time_ms": "nan",
-      "Sector2Time_ms": "nan",
-      "Sector3Time_ms": "nan",
-      "TrackStatus": "1"
-    },
-    {
       "Driver": "COL",
       "LapNumber": "1.0",
       "IsPersonalBest": "False",
@@ -16528,12 +16515,6 @@
     {
       "Driver": "LEC",
       "Stint": "2.0",
-      "Compound": "MEDIUM",
-      "TyreLife": "1.0"
-    },
-    {
-      "Driver": "LIN",
-      "Stint": "1.0",
       "Compound": "MEDIUM",
       "TyreLife": "1.0"
     },

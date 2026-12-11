@@ -1,11 +1,81 @@
+import time
+
 import fastf1
-from fastf1.ergast import Ergast
 import pandas as pd
+import requests
+from fastf1.ergast import Ergast
+from fastf1.exceptions import ErgastError, RateLimitExceededError
 from utils.data_utils import get_path, save_json, ensure_directory_exists
 from services import ergast_service
 
 OUTPUT_DIR = get_path("data_cache", "ergast")
 CACHE_DIR = get_path("data", "fastf1_cache")
+
+
+class StandingsFetchError(Exception):
+    """Un appel Ergast a échoué : on ne doit pas écraser les fichiers existants."""
+
+
+def fetch_df(fetch, retries=3, **kwargs):
+    """Appelle l'API Ergast/Jolpica et renvoie le premier DataFrame (ou None si
+    aucune donnée, ex: round pas encore couru).
+
+    - 429 / erreur réseau : on réessaie avec un délai croissant.
+    - RateLimitExceededError (limite FastF1 de 200 appels/h) : propagée, inutile
+      de réessayer avant une heure.
+    """
+    for attempt in range(retries + 1):
+        try:
+            res = fetch(**kwargs)
+            break
+        except RateLimitExceededError:
+            raise
+        except (ErgastError, requests.RequestException) as e:
+            if attempt == retries:
+                raise
+            wait = 10 * 2 ** attempt
+            print(f"      ⚠️ Requête Ergast échouée ({e.__class__.__name__}), nouvel essai dans {wait}s...")
+            time.sleep(wait)
+
+    if isinstance(res, pd.DataFrame):
+        return res
+    content = getattr(res, 'content', None)
+    return content[0] if content else None
+
+
+def process_standings(fetch, year, rounds, subfolder, file_suffix, init_empty, api):
+    """Génère les classements round par round + le classement courant.
+    Renvoie le dernier round couru, ou None si une erreur API a empêché la
+    mise à jour (les fichiers existants sont alors conservés)."""
+    last_valid, last_round = [], 0
+
+    for r in rounds:
+        try:
+            df = fetch_df(fetch, season=year, round=r)
+        except RateLimitExceededError:
+            raise
+        except Exception as e:
+            print(f"      ❌ Échec de récupération du classement R{r} : {e}")
+            print(f"      ⚠️ {year}_{file_suffix}.json conservé tel quel (pas de réinitialisation à 0).")
+            return None
+
+        if df is None or df.empty:
+            break  # round pas encore couru : fin de la progression
+
+        last_valid = ergast_service.clean_and_convert_df(df, year)
+        save_json(OUTPUT_DIR, year, f"{year}_R{r}_{file_suffix}.json", last_valid, subfolder)
+        last_round = r
+
+    if not last_valid:
+        print(f"      ℹ️ Aucun classement trouvé. Initialisation à 0 pts...")
+        last_valid = init_empty(api, year)
+        last_round = 0
+
+    if last_valid:
+        save_json(OUTPUT_DIR, year, f"{year}_{file_suffix}.json",
+                  {"season": year, "round": last_round, "standings": last_valid}, subfolder)
+    return last_round
+
 
 
 def preprocess_season_ergast(year: int):
@@ -115,68 +185,30 @@ def preprocess_season_ergast(year: int):
 
     # 2. CLASSEMENT PILOTES (ÉVOLUTION ROUND PAR ROUND)
     print(f"   ⏳ Traitement du Championnat Pilotes...")
-    last_valid_drivers = []
-    last_driver_round = 0
-
-    for r in rounds:
-        try:
-            s = api.get_driver_standings(season=year, round=r)
-            df = s.content[0] if (hasattr(s, 'content') and len(s.content) > 0) else None
-
-            if df is not None and not df.empty:
-                current_standing = ergast_service.clean_and_convert_df(df, year)
-                save_json(OUTPUT_DIR, year, f"{year}_R{r}_driver_standings.json", current_standing, "driver")
-                last_valid_drivers = current_standing
-                last_driver_round = r
-            else:
-                break
-        except:
-            break
-
-    if not last_valid_drivers:
-        print(f"      ℹ️ Aucun classement trouvé. Initialisation du roster à 0 pts...")
-        last_valid_drivers = ergast_service.initialize_empty_driver_standings(api, year)
-        last_driver_round = 0
-
-    if last_valid_drivers:
-        save_json(OUTPUT_DIR, year, f"{year}_driver_standings.json",
-                  {"season": year, "round": last_driver_round, "standings": last_valid_drivers}, "driver")
+    last_driver_round = process_standings(
+        api.get_driver_standings, year, rounds, "driver", "driver_standings",
+        ergast_service.initialize_empty_driver_standings, api
+    )
 
     # 3. CLASSEMENT ÉQUIPES (ÉVOLUTION ROUND PAR ROUND)
     print(f"   ⏳ Traitement du Championnat Équipes...")
-    last_valid_teams = []
-    last_team_round = 0
-
-    for r in rounds:
-        try:
-            s = api.get_constructor_standings(season=year, round=r)
-            df = s.content[0] if (hasattr(s, 'content') and len(s.content) > 0) else None
-
-            if df is not None and not df.empty:
-                current_standing_teams = ergast_service.clean_and_convert_df(df, year)
-                save_json(OUTPUT_DIR, year, f"{year}_R{r}_constructor_standings.json", current_standing_teams, "team")
-                last_valid_teams = current_standing_teams
-                last_team_round = r
-            else:
-                break
-        except:
-            break
-
-    if not last_valid_teams:
-        print(f"      ℹ️ Aucun classement trouvé. Initialisation des équipes à 0 pts...")
-        last_valid_teams = ergast_service.initialize_empty_team_standings(api, year)
-        last_team_round = 0
-
-    if last_valid_teams:
-        save_json(OUTPUT_DIR, year, f"{year}_constructor_standings.json",
-                  {"season": year, "round": last_team_round, "standings": last_valid_teams}, "team")
+    last_team_round = process_standings(
+        api.get_constructor_standings, year, rounds, "team", "constructor_standings",
+        ergast_service.initialize_empty_team_standings, api
+    )
 
     # 4. RÉSULTATS DES SESSIONS (POUR LES ROUNDS TERMINÉS)
-    max_round_played = max(last_driver_round, last_team_round)
+    max_round_played = max(last_driver_round or 0, last_team_round or 0)
 
     if max_round_played > 0:
         print(f"   ⏳ Téléchargement des résultats de sessions jusqu'au Round {max_round_played}...")
-        all_race, all_qualy, all_sprint = [], [], []
+        collected = {"race": [], "qualifying": [], "sprint": []}
+        fetchers = {
+            "race": api.get_race_results,
+            "qualifying": api.get_qualifying_results,
+            "sprint": api.get_sprint_results,
+        }
+        failed = set()
 
         for r in rounds:
             if r > max_round_played:
@@ -184,36 +216,26 @@ def preprocess_season_ergast(year: int):
 
             meta = rounds_info.get(r, {'gpName': 'Unknown', 'country': 'Unknown'})
 
-            try:
-                res = api.get_race_results(season=year, round=r)
-                df = res.content[0] if (hasattr(res, 'content') and res.content) else None
+            for kind, fetch in fetchers.items():
+                if kind in failed:
+                    continue
+                try:
+                    df = fetch_df(fetch, season=year, round=r)
+                except RateLimitExceededError:
+                    raise
+                except Exception as e:
+                    print(f"      ❌ Résultats {kind} R{r} indisponibles : {e}")
+                    failed.add(kind)
+                    continue
                 if df is not None and not df.empty:
                     df['round'], df['raceName'], df['country'] = r, meta['gpName'], meta['country']
-                    all_race.extend(ergast_service.clean_and_convert_df(df, year))
-            except:
-                pass
+                    collected[kind].extend(ergast_service.clean_and_convert_df(df, year))
 
-            try:
-                res_q = api.get_qualifying_results(season=year, round=r)
-                df_q = res_q.content[0] if (hasattr(res_q, 'content') and res_q.content) else None
-                if df_q is not None and not df_q.empty:
-                    df_q['round'], df_q['raceName'], df_q['country'] = r, meta['gpName'], meta['country']
-                    all_qualy.extend(ergast_service.clean_and_convert_df(df_q, year))
-            except:
-                pass
-
-            try:
-                res_s = api.get_sprint_results(season=year, round=r)
-                df_s = res_s.content[0] if (hasattr(res_s, 'content') and res_s.content) else None
-                if df_s is not None and not df_s.empty:
-                    df_s['round'], df_s['raceName'], df_s['country'] = r, meta['gpName'], meta['country']
-                    all_sprint.extend(ergast_service.clean_and_convert_df(df_s, year))
-            except:
-                pass
-
-        if all_race: save_json(OUTPUT_DIR, year, f"{year}_race_results.json", all_race, "results")
-        if all_qualy: save_json(OUTPUT_DIR, year, f"{year}_qualifying_results.json", all_qualy, "results")
-        if all_sprint: save_json(OUTPUT_DIR, year, f"{year}_sprint_results.json", all_sprint, "results")
+        for kind, rows in collected.items():
+            if kind in failed:
+                print(f"      ⚠️ {year}_{kind}_results.json non mis à jour (données incomplètes).")
+            elif rows:
+                save_json(OUTPUT_DIR, year, f"{year}_{kind}_results.json", rows, "results")
     else:
         print(f"   ℹ️ Aucun résultat de session à télécharger.")
 
@@ -223,8 +245,13 @@ def preprocess_all_ergast(start_year=2022, end_year=2026):
     ensure_directory_exists(CACHE_DIR)
     fastf1.Cache.enable_cache(CACHE_DIR)
 
-    for year in range(start_year, end_year + 1):
-        preprocess_season_ergast(year)
+    try:
+        for year in range(start_year, end_year + 1):
+            preprocess_season_ergast(year)
+    except RateLimitExceededError as e:
+        print(f"\n❌ Limite d'appels Jolpica/Ergast atteinte ({e}).\n"
+              f"   Les fichiers non traités ont été conservés. Relance le script dans une heure.")
+        return
     print("\n🎉 Prétraitement Ergast terminé avec succès !")
 
 

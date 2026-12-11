@@ -577,7 +577,7 @@
       "Points": "0.0",
       "Laps": "0.0",
       "Time_ms": "nan",
-      "Tyre": "HARD"
+      "Tyre": ""
     }
   ],
   "laps": [
@@ -5883,19 +5883,6 @@
       "Sector1Time_ms": "31326.0",
       "Sector2Time_ms": "18011.0",
       "Sector3Time_ms": "36931.0",
-      "TrackStatus": "1"
-    },
-    {
-      "Driver": "HUL",
-      "LapNumber": "1.0",
-      "IsPersonalBest": "False",
-      "Compound": "HARD",
-      "TyreLife": "1.0",
-      "Stint": "1.0",
-      "LapTime_ms": "nan",
-      "Sector1Time_ms": "nan",
-      "Sector2Time_ms": "nan",
-      "Sector3Time_ms": "nan",
       "TrackStatus": "1"
     },
     {
@@ -13809,12 +13796,6 @@
     {
       "Driver": "HAM",
       "Stint": "2.0",
-      "Compound": "HARD",
-      "TyreLife": "1.0"
-    },
-    {
-      "Driver": "HUL",
-      "Stint": "1.0",
       "Compound": "HARD",
       "TyreLife": "1.0"
     },
