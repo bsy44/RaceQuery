@@ -16,7 +16,7 @@ class StandingsFetchError(Exception):
     """Un appel Ergast a échoué : on ne doit pas écraser les fichiers existants."""
 
 
-def fetch_df(fetch, retries=3, **kwargs):
+def fetch_df(fetch, retries=3, expect_data=False, **kwargs):
     """Appelle l'API Ergast/Jolpica et renvoie le premier DataFrame (ou None si
     aucune donnée, ex: round pas encore couru).
 
@@ -38,12 +38,22 @@ def fetch_df(fetch, retries=3, **kwargs):
             time.sleep(wait)
 
     if isinstance(res, pd.DataFrame):
-        return res
-    content = getattr(res, 'content', None)
-    return content[0] if content else None
+        df = res
+    else:
+        content = getattr(res, 'content', None)
+        df = content[0] if content else None
+
+    if expect_data and (df is None or df.empty):
+        # Course déjà courue mais réponse vide : c'est sûrement une vieille
+        # réponse du cache HTTP FastF1 (réutilisée en cas d'erreur 429).
+        # On redemande sans cache.
+        print(f"      ↻ Réponse vide pour {kwargs}, nouvelle requête sans cache...")
+        with fastf1.Cache.disabled():
+            return fetch_df(fetch, retries=retries, expect_data=False, **kwargs)
+    return df
 
 
-def process_standings(fetch, year, rounds, subfolder, file_suffix, init_empty, api):
+def process_standings(fetch, year, rounds, subfolder, file_suffix, init_empty, api, past_rounds=()):
     """Génère les classements round par round + le classement courant.
     Renvoie le dernier round couru, ou None si une erreur API a empêché la
     mise à jour (les fichiers existants sont alors conservés)."""
@@ -51,7 +61,7 @@ def process_standings(fetch, year, rounds, subfolder, file_suffix, init_empty, a
 
     for r in rounds:
         try:
-            df = fetch_df(fetch, season=year, round=r)
+            df = fetch_df(fetch, season=year, round=r, expect_data=r in past_rounds)
         except RateLimitExceededError:
             raise
         except Exception as e:
@@ -60,6 +70,8 @@ def process_standings(fetch, year, rounds, subfolder, file_suffix, init_empty, a
             return None
 
         if df is None or df.empty:
+            if r in past_rounds:
+                print(f"      ⚠️ R{r} déjà courue mais pas encore publiée par Jolpica : classement arrêté à R{last_round}.")
             break  # round pas encore couru : fin de la progression
 
         last_valid = ergast_service.clean_and_convert_df(df, year)
@@ -173,11 +185,16 @@ def preprocess_season_ergast(year: int):
             formatted_schedule.append(event_info)
             rounds_info[r_num] = {
                 'gpName': event_info['short_name'],
-                'country': event_info['country']
+                'country': event_info['country'],
+                'date': row.get('EventDate')
             }
 
         save_json(OUTPUT_DIR, year, f"{year}_schedule.json", formatted_schedule)
         rounds = sorted(list(rounds_info.keys()))
+        # Manches dont la course a eu lieu (avec 1 jour de marge pour la publication)
+        limit = pd.Timestamp.now().normalize() - pd.Timedelta(days=1)
+        past_rounds = {r for r, info in rounds_info.items()
+                       if pd.notna(info['date']) and pd.Timestamp(info['date']) <= limit}
 
     except Exception as e:
         print(f"❌ Erreur lors de la génération du calendrier : {e}")
@@ -187,14 +204,14 @@ def preprocess_season_ergast(year: int):
     print(f"   ⏳ Traitement du Championnat Pilotes...")
     last_driver_round = process_standings(
         api.get_driver_standings, year, rounds, "driver", "driver_standings",
-        ergast_service.initialize_empty_driver_standings, api
+        ergast_service.initialize_empty_driver_standings, api, past_rounds
     )
 
     # 3. CLASSEMENT ÉQUIPES (ÉVOLUTION ROUND PAR ROUND)
     print(f"   ⏳ Traitement du Championnat Équipes...")
     last_team_round = process_standings(
         api.get_constructor_standings, year, rounds, "team", "constructor_standings",
-        ergast_service.initialize_empty_team_standings, api
+        ergast_service.initialize_empty_team_standings, api, past_rounds
     )
 
     # 4. RÉSULTATS DES SESSIONS (POUR LES ROUNDS TERMINÉS)
@@ -220,7 +237,9 @@ def preprocess_season_ergast(year: int):
                 if kind in failed:
                     continue
                 try:
-                    df = fetch_df(fetch, season=year, round=r)
+                    # Le sprint n'existe pas à chaque manche : réponse vide normale
+                    df = fetch_df(fetch, season=year, round=r,
+                                  expect_data=(kind != "sprint" and r in past_rounds))
                 except RateLimitExceededError:
                     raise
                 except Exception as e:
