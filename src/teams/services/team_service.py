@@ -14,6 +14,8 @@ class TeamService:
         if not teams_data:
             return []
 
+        last_race_drivers = self._last_race_drivers()
+
         teams = []
         for team_row in teams_data:
 
@@ -35,6 +37,9 @@ class TeamService:
                 )
                 driver_objects.append(new_driver)
 
+            # Titulaires actuels en tête, l'ordre aux points est gardé entre eux
+            driver_objects.sort(key=lambda d: d.driverId not in last_race_drivers)
+
             team = Team(
                 constructorId=team_row.get("constructorId"),
                 constructorName=team_row.get("constructorName") or team_row.get("name"),
@@ -44,6 +49,12 @@ class TeamService:
             teams.append(team)
 
         return teams
+
+
+    def _last_race_drivers(self) -> set[str]:
+        results = load_json_file(f'data_cache/ergast/{self.year}/results', f"{self.year}_race_results.json") or []
+        last_round = max((int(r["round"]) for r in results), default=0)
+        return {r["driverId"] for r in results if int(r["round"]) == last_round}
 
 
     def get_team(self, team_id: str) -> Team | dict:
