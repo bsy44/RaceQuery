@@ -159,10 +159,10 @@
       "familyName": "Lawson",
       "dateOfBirth": "2002-02-11",
       "driverNationality": "New Zealander",
-      "constructorIds": "['rb', 'red_bull']",
-      "constructorUrls": "['https://en.wikipedia.org/wiki/Racing_Bulls', 'https://en.wikipedia.org/wiki/Red_Bull_Racing']",
-      "constructorNames": "['RB F1 Team', 'Red Bull']",
-      "constructorNationalities": "['Italian', 'Austrian']"
+      "constructorIds": "['rb']",
+      "constructorUrls": "['https://en.wikipedia.org/wiki/Racing_Bulls']",
+      "constructorNames": "['RB F1 Team']",
+      "constructorNationalities": "['Italian']"
     },
     {
       "position": "10",

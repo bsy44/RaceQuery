@@ -57,6 +57,15 @@ def apply_data_patches(df, year):
                         if df[col].dtype != 'object':
                             df[col] = df[col].astype(object)
                         df.loc[mask, col] = '1'
+    if int(year) == 2026 and {'driverId', 'constructorIds'} <= set(df.columns):
+        # Lawson n'a fait que 3 GP chez Red Bull (R12-R14) : pilote RB pour la saison
+        for i in df.index[df['driverId'] == 'lawson']:
+            ids = df.at[i, 'constructorIds']
+            if isinstance(ids, list) and 'rb' in ids:
+                rb = ids.index('rb')
+                for col in ['constructorIds', 'constructorUrls', 'constructorNames', 'constructorNationalities']:
+                    if col in df.columns:
+                        df.at[i, col] = [df.at[i, col][rb]]
     return df
 
 
