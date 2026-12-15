@@ -13,3 +13,12 @@ def load_json_file(sub_dir: str, filename: str) -> dict | list | None:
     except Exception as e:
         print(f"Error loading {filename}: {e}")
         return None
+
+
+def cached_list(value) -> list:
+    """Liste stockée en texte dans le cache ("['rb', 'red_bull']"), liste ou valeur seule."""
+    if isinstance(value, list):
+        return value
+    if not isinstance(value, str) or not value.strip("[] "):
+        return []
+    return [v.strip("'\" ") for v in value.strip("[] ").split(",")]

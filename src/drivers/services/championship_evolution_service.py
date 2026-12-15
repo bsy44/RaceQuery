@@ -1,4 +1,4 @@
-from cache_reader import load_json_file
+from cache_reader import load_json_file, cached_list
 
 # Codes courts des Grands Prix. Un simple découpage des 3 premières lettres est
 # ambigu (Australian / Austrian -> AUS).
@@ -41,8 +41,8 @@ class ChampionshipEvolutionService:
             "driverId": row.get("driverId"),
             "fullName": f"{row.get('givenName')} {row.get('familyName')}",
             "code": row.get("code") or row.get("driverCode"),
-            "team": self._last_value(row.get("constructorNames")),
-            "team_id": self._last_value(row.get("constructorIds")),
+            "team": (cached_list(row.get("constructorNames")) or ["Inconnu"])[-1],
+            "team_id": (cached_list(row.get("constructorIds")) or ["Inconnu"])[-1],
         })
         return {"rounds": rounds, "drivers": drivers}
 
@@ -91,10 +91,3 @@ class ChampionshipEvolutionService:
                 "country": event.get("country"),
             })
         return rounds
-
-    @staticmethod
-    def _last_value(value) -> str:
-        """Dernière écurie de la saison. Le cache stocke les listes en texte : "['rb', 'red_bull']"."""
-        if isinstance(value, str):
-            value = [v.strip("'\" ") for v in value.strip("[] ").split(",")]
-        return value[-1] if value else "Inconnu"
