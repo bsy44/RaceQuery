@@ -13,3 +13,6 @@ venv/
 ### Dossier cache ###
 src/data/fastf1_cache
 src/data/openf1_cache
+
+### Export statique de l'API ###
+dist/

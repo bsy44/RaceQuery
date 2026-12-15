@@ -1,5 +1,5 @@
 # Met à jour les données 1 h après chaque séance (voir src/scripts/auto_update.py)
-# et les pousse sur devlop, la branche déployée par Render.
+# et les pousse sur devlop, puis redéploie l'API statique (deploy-api.yml).
 # GitHub ne lance les workflows planifiés que depuis la branche par défaut (master) :
 # ce fichier doit donc y être présent.
 name: Mise à jour automatique des données
@@ -18,6 +18,8 @@ jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      changed: ${{ steps.push.outputs.changed }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -38,6 +40,7 @@ jobs:
         run: python auto_update.py
 
       - name: Commit et push
+        id: push
         run: |
           git add src/data_cache
           git diff --cached --quiet && exit 0
@@ -47,3 +50,11 @@ jobs:
           git commit -m "feat(data): mise à jour automatique après séance"
           git pull --rebase origin devlop
           git push origin HEAD:devlop
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+  # Les push faits avec le jeton du workflow ne lancent pas deploy-api.yml : on l'appelle ici
+  deploy:
+    needs: update
+    if: needs.update.outputs.changed == 'true'
+    uses: ./.github/workflows/deploy-api.yml
+    secrets: inherit
