@@ -25,24 +25,21 @@ class RaceService:
         if total_ms is None:
             return str(time_ms) if time_ms and str(time_ms).lower() != "nan" else None
 
-        try:
-            seconds = int(total_ms / 1000)
-            ms = int(total_ms % 1000)
+        seconds = int(total_ms / 1000)
+        ms = int(total_ms % 1000)
 
-            minutes = seconds // 60
-            seconds = seconds % 60
+        minutes = seconds // 60
+        seconds = seconds % 60
 
-            hours = minutes // 60
-            minutes = minutes % 60
+        hours = minutes // 60
+        minutes = minutes % 60
 
-            if hours > 0:
-                return f"{hours}:{minutes:02d}:{seconds:02d}.{ms:03d}"
-            elif minutes > 0:
-                return f"{minutes}:{seconds:02d}.{ms:03d}"
-            else:
-                return f"{seconds}.{ms:03d}"
-        except Exception:
-            return str(time_ms)
+        if hours > 0:
+            return f"{hours}:{minutes:02d}:{seconds:02d}.{ms:03d}"
+        elif minutes > 0:
+            return f"{minutes}:{seconds:02d}.{ms:03d}"
+        else:
+            return f"{seconds}.{ms:03d}"
 
 
     def _clean_time_str(self, time_str):
@@ -71,7 +68,7 @@ class RaceService:
                 else:
                     return seconds_part
             return t
-        except:
+        except ValueError:  # format inattendu (ex: plusieurs points) : affiché tel quel
             return t
 
 
@@ -153,6 +150,14 @@ class RaceService:
         return [times.get(n) for n in range(1, max(times, default=0) + 1)]
 
 
+    def _ergast_grid(self, filename: str) -> dict:
+        """Grille de départ Ergast de la manche par pilote : les courses construites depuis OpenF1
+        avant la publication d'Ergast n'ont pas de GridPosition."""
+        kind = "sprint" if filename.endswith("_Sprint.json") else "race"
+        rows = load_json_file(f'data_cache/ergast/{self.season}/results', f"{self.season}_{kind}_results.json") or []
+        return {r.get("driverId"): r.get("grid") for r in rows if str(r.get("round")) == str(self.round)}
+
+
     def get_session_results(self, session_id: str) -> dict:
         DEFAULT_INFO = {"driver": "N/A", "team": "", "team_id": "", "time": ""}
 
@@ -171,74 +176,68 @@ class RaceService:
         poleman = DEFAULT_INFO
         fastest_lap = DEFAULT_INFO
 
-        try:
-            q_filename = self._get_session_filename("Q")
-            q_data = session_data if "Qualifying" in filename else load_json_file(f'data_cache/sessions/{self.season}', q_filename)
-            if q_data and q_data.get('results'):
-                p = q_data['results'][0]
-                poleman = {
-                    "driver": p.get("FullName"),
-                    "team": p.get("TeamName"),
-                    "team_id": p.get("TeamId"),
-                    "time": self._clean_time_str(p.get("Q3") or p.get("Q1"))
+        q_filename = self._get_session_filename("Q")
+        q_data = session_data if "Qualifying" in filename else load_json_file(f'data_cache/sessions/{self.season}', q_filename)
+        if q_data and q_data.get('results'):
+            p = q_data['results'][0]
+            poleman = {
+                "driver": p.get("FullName"),
+                "team": p.get("TeamName"),
+                "team_id": p.get("TeamId"),
+                "time": self._clean_time_str(p.get("Q3") or p.get("Q1"))
+            }
+
+        r_filename = self._get_session_filename("Race")
+        r_data = session_data if "Race" in filename else load_json_file(f'data_cache/sessions/{self.season}', r_filename)
+        if r_data:
+            if r_data.get('results'):
+                w = r_data['results'][0]
+                w_time_raw = w.get("Time_ms") if w.get("Time_ms") and str(w.get("Time_ms")) != "nan" else w.get(
+                    "Time")
+                formatted_w_time = self._format_time_ms(w_time_raw)
+
+                winner = {
+                    "driver": w.get("FullName"),
+                    "team": w.get("TeamName"),
+                    "team_id": w.get("TeamId"),
+                    "time": formatted_w_time
                 }
-        except:
-            pass
 
-        try:
-            r_filename = self._get_session_filename("Race")
-            r_data = session_data if "Race" in filename else load_json_file(f'data_cache/sessions/{self.season}', r_filename)
-            if r_data:
-                if r_data.get('results'):
-                    w = r_data['results'][0]
-                    w_time_raw = w.get("Time_ms") if w.get("Time_ms") and str(w.get("Time_ms")) != "nan" else w.get(
-                        "Time")
-                    formatted_w_time = self._format_time_ms(w_time_raw)
-
-                    winner = {
-                        "driver": w.get("FullName"),
-                        "team": w.get("TeamName"),
-                        "team_id": w.get("TeamId"),
-                        "time": formatted_w_time
-                    }
-
-                r_laps = r_data.get('laps', [])
-                valid_laps = [l for l in r_laps if self._safe_float(l.get('LapTime_ms')) is not None]
-                if valid_laps:
-                    best = min(valid_laps, key=lambda x: self._safe_float(x['LapTime_ms']))
-                    d_code = best.get("Driver")
-                    d_info = next((r for r in r_data.get('results', []) if r.get("Abbreviation") == d_code), None)
-                    fastest_lap = {
-                        "driver": d_info.get("FullName", d_code) if d_info else d_code,
-                        "team": d_info.get("TeamName", "") if d_info else "",
-                        "team_id": d_info.get("TeamId", "") if d_info else "",
-                        "time": self._format_time_ms(best.get("LapTime_ms"))
-                    }
-        except:
-            pass
+            r_laps = r_data.get('laps', [])
+            valid_laps = [l for l in r_laps if self._safe_float(l.get('LapTime_ms')) is not None]
+            if valid_laps:
+                best = min(valid_laps, key=lambda x: self._safe_float(x['LapTime_ms']))
+                d_code = best.get("Driver")
+                d_info = next((r for r in r_data.get('results', []) if r.get("Abbreviation") == d_code), None)
+                fastest_lap = {
+                    "driver": d_info.get("FullName", d_code) if d_info else d_code,
+                    "team": d_info.get("TeamName", "") if d_info else "",
+                    "team_id": d_info.get("TeamId", "") if d_info else "",
+                    "time": self._format_time_ms(best.get("LapTime_ms"))
+                }
 
         laps_by_driver = {}
+        ergast_grid = {}
         if "Race" in filename or filename.endswith("_Sprint.json"):
             for lap in laps_raw:
                 laps_by_driver.setdefault(lap.get("Driver"), []).append(lap)
+            if any(self._safe_float(r.get("GridPosition")) is None for r in results_raw):
+                ergast_grid = self._ergast_grid(filename)
 
         results_formatted = []
         winner_time_ms = None
         winner_laps = 0
 
-        try:
-            winner_row = next(
-                (r for r in results_raw if str(r.get('Position')) == '1.0' or str(r.get('Position')) == '1'), None)
-            if winner_row:
-                t_ms = winner_row.get('Time_ms')
-                if not t_ms or str(t_ms).lower() == 'nan':
-                    t_ms = winner_row.get('LapTime_ms')
-                winner_time_ms = self._safe_float(t_ms)
+        winner_row = next(
+            (r for r in results_raw if str(r.get('Position')) == '1.0' or str(r.get('Position')) == '1'), None)
+        if winner_row:
+            t_ms = winner_row.get('Time_ms')
+            if not t_ms or str(t_ms).lower() == 'nan':
+                t_ms = winner_row.get('LapTime_ms')
+            winner_time_ms = self._safe_float(t_ms)
 
-                w_laps = self._safe_float(winner_row.get('Laps'))
-                winner_laps = int(w_laps) if w_laps else 0
-        except:
-            pass
+            w_laps = self._safe_float(winner_row.get('Laps'))
+            winner_laps = int(w_laps) if w_laps else 0
 
         for row in results_raw:
             time_ms = row.get("Time_ms")
@@ -286,12 +285,11 @@ class RaceService:
                 time_display = status if status else "-"
 
             evolution = 0
-            try:
-                grid_float = self._safe_float(row.get("GridPosition"))
-                if grid_float is not None and position is not None:
-                    evolution = int(grid_float) - position
-            except:
-                pass
+            grid_float = self._safe_float(row.get("GridPosition"))
+            if grid_float is None:
+                grid_float = self._safe_float(ergast_grid.get(row.get("DriverId")))
+            if grid_float is not None and position is not None:
+                evolution = int(grid_float) - position
 
             results_formatted.append({
                 "position": position,

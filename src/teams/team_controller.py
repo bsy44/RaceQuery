@@ -42,6 +42,10 @@ def get_teams_standings(year):
 def get_team_stats(year, id_team):
     service = TeamStatService(year)
     stats = service.get_team_stats_summary(id_team)
+
+    if isinstance(stats, dict) and "error" in stats:
+        return jsonify(stats), HTTPStatus.NOT_FOUND
+
     return jsonify(stats.to_dict()), HTTPStatus.OK
 
 

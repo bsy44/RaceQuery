@@ -12,10 +12,6 @@ OUTPUT_DIR = get_path("data_cache", "ergast")
 CACHE_DIR = get_path("data", "fastf1_cache")
 
 
-class StandingsFetchError(Exception):
-    """Un appel Ergast a échoué : on ne doit pas écraser les fichiers existants."""
-
-
 def fetch_df(fetch, retries=3, expect_data=False, **kwargs):
     """Appelle l'API Ergast/Jolpica et renvoie le premier DataFrame (ou None si
     aucune donnée, ex: round pas encore couru).

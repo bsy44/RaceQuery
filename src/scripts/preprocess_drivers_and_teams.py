@@ -2,6 +2,7 @@ import os
 import fastf1
 from fastf1.ergast import Ergast
 import pandas as pd
+from cache_reader import cached_list
 from utils.data_utils import get_path, save_json, apply_data_patches, ensure_directory_exists
 
 
@@ -51,15 +52,7 @@ def preprocess_static_data(year: int):
                 "nationality": str(row.get('driverNationality'))
             }
 
-            c_ids = row.get('constructorIds')
-            ids_list = []
-            if isinstance(c_ids, list):
-                ids_list = c_ids
-            elif isinstance(c_ids, str):
-                ids_list = [x.strip() for x in
-                            c_ids.replace("[", "").replace("]", "").replace("'", "").replace('"', "").split(',')]
-
-            for team_id in ids_list:
+            for team_id in cached_list(row.get('constructorIds')):
                 if team_id:
                     if team_id not in team_drivers_map:
                         team_drivers_map[team_id] = []

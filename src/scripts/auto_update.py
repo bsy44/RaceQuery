@@ -3,9 +3,9 @@
 
 1 h après la fin d'une séance, on génère son fichier. Après une qualification,
 une qualification sprint, un sprint ou une course, on met aussi à jour Ergast
-(classements, résultats) et les statistiques, plus la track dominance après une
-qualification. Une donnée encore indisponible est retentée au passage suivant,
-pendant 3 jours au plus.
+(classements, résultats), les statistiques et la liste des pilotes et écuries,
+plus la track dominance après une qualification. Une donnée encore indisponible
+est retentée au passage suivant, pendant 3 jours au plus.
 """
 import json
 import os
@@ -16,6 +16,7 @@ import pandas as pd
 from utils.data_utils import get_path, ensure_directory_exists
 import preprocess_fastf1_sessions as sessions
 import preprocess_ergast as ergast
+import preprocess_drivers_and_teams as static_data
 import preprocess_stats as stats
 import preprocess_track_dominance as dominance
 
@@ -81,6 +82,10 @@ def run(now=None):
     if need_ergast:
         ergast.preprocess_all_ergast(year, year)
         stats.process_year(year)
+        try:  # nouveau pilote en cours de saison ; une erreur ici ne doit pas bloquer le push du reste
+            static_data.preprocess_static_data(year)
+        except Exception as e:
+            print(f"⚠️ Pilotes et écuries non mis à jour : {type(e).__name__}: {e}")
 
 
 if __name__ == "__main__":

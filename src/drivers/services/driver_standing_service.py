@@ -1,39 +1,11 @@
-from drivers.models.driver import Driver
 from drivers.models.driver_standing import DriverStanding
+from drivers.services.driver_service import format_driver
 from cache_reader import load_json_file
 
 
 class DriverStandingService:
     def __init__(self, year: int):
         self.year = year
-
-
-    def _format_driver(self, row: dict) -> Driver:
-        def clean_val(val):
-            return None if val == "nan" or val is None else val
-
-        driver_number = clean_val(row.get("driverNumber"))
-        driver_code = clean_val(row.get("code")) or clean_val(row.get("driverCode"))
-
-        constructor_names = row.get("constructorNames")
-        last_constructor = "Inconnu"
-
-        if isinstance(constructor_names, list) and constructor_names:
-            last_constructor = constructor_names[-1]
-        elif isinstance(constructor_names, str):
-            last_constructor = constructor_names.strip("[]'\" ").split(",")[-1].strip("'\" ")
-
-        return Driver(
-            driverId=str(row.get("driverId")),
-            driverNumber=int(float(driver_number)) if driver_number else None,
-            code=str(driver_code) if driver_code else None,
-            fullName=f"{row.get('givenName')} {row.get('familyName')}",
-            givenName=str(row.get('givenName')),
-            familyName=str(row.get('familyName')),
-            nationality=str(row.get("driverNationality")),
-            birthday=str(row.get("dateOfBirth")),
-            team=str(last_constructor)
-        )
 
 
     def get_driver_standings(self) -> list[DriverStanding]:
@@ -80,26 +52,14 @@ class DriverStandingService:
             else:
                 evolution = 0
 
-            constructor_names = row.get("constructorNames")
-            constructor_ids = row.get("constructorIds")
-
-            last_constructor = "Inconnu"
-            last_constructor_id = "Inconnu"
-
-            if isinstance(constructor_names, list) | isinstance(constructor_ids, list) and constructor_names and constructor_ids:
-                last_constructor = constructor_names[-1]
-                last_constructor_id = constructor_ids[-1]
-            elif isinstance(constructor_names, str) | isinstance(constructor_ids, str):
-                last_constructor = constructor_names.strip("[]'\" ").split(",")[-1].strip("'\" ")
-                last_constructor_id = constructor_ids.strip("[]'\" ").split(",")[-1].strip("'\" ")
-
+            driver = format_driver(row)
             standing = DriverStanding(
-                driver=self._format_driver(row),
+                driver=driver,
                 points=current_points,
                 points_diff=round(leader_points - current_points, 1),
                 position=current_pos,
-                team=last_constructor,
-                team_id=last_constructor_id,
+                team=driver.team,
+                team_id=driver.team_id or "Inconnu",
                 evolution=evolution
             )
 
