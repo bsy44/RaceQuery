@@ -182,13 +182,31 @@ def _stint_for_lap(stints, lap_number):
     return None
 
 
-def _build_laps_and_stints(laps_raw, stints_raw, abbr):
+def _lap_ends(laps_raw, session_start):
+    """Heure de séance (ms) à la fin de chaque tour, comme Time chez FastF1. Le 1er tour n'a pas
+    toujours de date_start : sa fin est alors le début du tour suivant."""
+    starts = {(lap["driver_number"], lap["lap_number"]): lap.get("date_start") for lap in laps_raw}
+    ends = {}
+    for lap in laps_raw:
+        key = (lap["driver_number"], lap["lap_number"])
+        if lap.get("date_start") and lap.get("lap_duration") is not None:
+            end = pd.Timestamp(lap["date_start"]) + pd.Timedelta(seconds=lap["lap_duration"])
+        elif starts.get((key[0], key[1] + 1)):
+            end = pd.Timestamp(starts[(key[0], key[1] + 1)])
+        else:
+            continue
+        ends[key] = (end - pd.Timestamp(session_start)).total_seconds()
+    return ends
+
+
+def _build_laps_and_stints(laps_raw, stints_raw, abbr, session_start):
     stints_by_drv = {}
     for s in sorted(stints_raw, key=lambda x: (x["driver_number"], x.get("stint_number") or 0)):
         stints_by_drv.setdefault(s["driver_number"], []).append(s)
 
     laps, best_lap_compound = [], {}
     best_so_far = {}
+    lap_ends = _lap_ends(laps_raw, session_start)
     for lap in sorted(laps_raw, key=lambda x: (x["driver_number"], x["lap_number"])):
         num, lap_no = lap["driver_number"], lap["lap_number"]
         duration = lap.get("lap_duration")
@@ -211,6 +229,7 @@ def _build_laps_and_stints(laps_raw, stints_raw, abbr):
             "Compound": (stint or {}).get("compound") or "",
             "TyreLife": _num(tyre_life, as_float=True),
             "Stint": _num((stint or {}).get("stint_number"), as_float=True),
+            "Time_ms": _ms(lap_ends.get((num, lap_no))),
             "LapTime_ms": _ms(duration),
             "Sector1Time_ms": _ms(lap.get("duration_sector_1")),
             "Sector2Time_ms": _ms(lap.get("duration_sector_2")),
@@ -370,7 +389,8 @@ def build_session_data(year, gp_round, session_name, session_date_utc, event_nam
     drivers = {d["driver_number"]: d for d in drivers_raw}
     abbr = {num: d.get("name_acronym") or str(num) for num, d in drivers.items()}
     driver_ids, grid = _load_reference_data(year, gp_round, session_name)
-    laps, stints, best_compound, last_compound = _build_laps_and_stints(laps_raw, stints_raw, abbr)
+    session_start = next(s["date_start"] for s in _sessions_by_year[year] if s["session_key"] == session_key)
+    laps, stints, best_compound, last_compound = _build_laps_and_stints(laps_raw, stints_raw, abbr, session_start)
 
     if session_name in ("Race", "Sprint"):
         results = _race_rows(results_raw, drivers, driver_ids, grid, last_compound)
