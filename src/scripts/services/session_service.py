@@ -144,12 +144,13 @@ def process_laps_and_stints(session: Session):
     laps_data, stints_data = [], []
     if session.laps is not None and not session.laps.empty:
         laps_df = session.laps.reset_index(drop=True).copy()
-        for col in ['LapTime', 'Sector1Time', 'Sector2Time', 'Sector3Time']:
+        # Time : heure de séance en fin de tour, base des positions et écarts tour par tour
+        for col in ['Time', 'LapTime', 'Sector1Time', 'Sector2Time', 'Sector3Time']:
             if col in laps_df:
                 laps_df[col + "_ms"] = laps_df[col].apply(td_to_ms)
 
         lap_cols = ['Driver', 'LapNumber', 'IsPersonalBest', 'Compound', 'TyreLife', 'Stint',
-                    'LapTime_ms', 'Sector1Time_ms', 'Sector2Time_ms', 'Sector3Time_ms', 'TrackStatus']
+                    'Time_ms', 'LapTime_ms', 'Sector1Time_ms', 'Sector2Time_ms', 'Sector3Time_ms', 'TrackStatus']
         existing = [c for c in lap_cols if c in laps_df.columns]
         laps_data = laps_df[existing].astype(str).replace('None', '').to_dict('records')
 

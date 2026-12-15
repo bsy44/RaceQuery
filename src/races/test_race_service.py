@@ -30,5 +30,12 @@ class BuildStintsTest(unittest.TestCase):
         self.assertEqual(len(self.build([lap(1, "1.0", "SOFT", "1.0")], 0)), 1)
 
 
+class LapValuesTest(unittest.TestCase):
+    def test_missing_lap_is_none_and_incomplete_last_lap_is_dropped(self):
+        laps = [{"LapNumber": "2.0", "LapTime_ms": "nan"}, {"LapNumber": "1.0", "LapTime_ms": "90000.0"},
+                {"LapNumber": "3.0", "LapTime_ms": "91000.0"}, {"LapNumber": "4.0", "LapTime_ms": "nan"}]
+        self.assertEqual(RaceService(2025, 1)._lap_values(laps, 3, "LapTime_ms"), [90000.0, None, 91000.0])
+
+
 if __name__ == "__main__":
     unittest.main()

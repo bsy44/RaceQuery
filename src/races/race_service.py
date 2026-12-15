@@ -136,6 +136,17 @@ class RaceService:
         return stints
 
 
+    def _lap_values(self, driver_laps: list, classified_laps: int, key: str) -> list:
+        """Valeur en ms de chaque tour (index 0 = tour 1), None quand elle manque (drapeau rouge, données absentes)."""
+        times = {}
+        for lap in driver_laps:
+            number = int(float(lap["LapNumber"]))
+            if classified_laps and number > classified_laps:
+                continue
+            times[number] = self._safe_float(lap.get(key))
+        return [times.get(n) for n in range(1, max(times, default=0) + 1)]
+
+
     def get_session_results(self, session_id: str) -> dict:
         DEFAULT_INFO = {"driver": "N/A", "team": "", "team_id": "", "time": ""}
 
@@ -280,6 +291,7 @@ class RaceService:
                 "position": position,
                 "driver": row.get("FullName"),
                 "last_name": row.get("LastName"),
+                "code": row.get("Abbreviation"),
                 "DriverNumber": row.get("DriverNumber"),
                 "teamColor": row.get("TeamColor", ""),
                 "team": row.get("TeamName"),
@@ -294,6 +306,9 @@ class RaceService:
                 "status": status,
                 "tyre": row.get("Tyre"),
                 "stints": self._build_stints(laps_by_driver.get(row.get("Abbreviation"), []), current_laps),
+                "lap_times": self._lap_values(laps_by_driver.get(row.get("Abbreviation"), []), current_laps, "LapTime_ms"),
+                # Heure de séance en fin de tour : absente des données exportées avant son ajout au pipeline
+                "lap_ends": self._lap_values(laps_by_driver.get(row.get("Abbreviation"), []), current_laps, "Time_ms"),
             })
 
         results_formatted.sort(key=lambda x: x['position'] if x['position'] is not None else 999)
