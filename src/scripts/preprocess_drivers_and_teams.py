@@ -103,4 +103,4 @@ def preprocess_all_static_data(start_year=2022, end_year=2025):
 
 
 if __name__ == "__main__":
-    preprocess_all_static_data(2022, 2025)
+    preprocess_all_static_data(2026, 2026)

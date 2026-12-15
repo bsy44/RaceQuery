@@ -1,0 +1,46 @@
+# Exporte les réponses de l'API en fichiers JSON statiques et les envoie sur Hostinger,
+# dans racequery.fr/api/ (voir src/scripts/export_static_api.py).
+# Lancé à chaque push sur devlop, à la main, ou par la mise à jour automatique des données
+# (ses push n'en déclenchent pas d'autres).
+name: Déploiement de l'API statique
+
+on:
+  push:
+    branches: [devlop]
+  workflow_dispatch:
+  workflow_call:
+
+concurrency: deploy-api
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: devlop
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - run: pip install -r requirements.txt
+
+      - name: Export de l'API
+        working-directory: src/scripts
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+          PYTHONIOENCODING: utf-8
+        run: python export_static_api.py "${{ github.workspace }}/dist/api"
+
+      - name: Envoi sur Hostinger
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.4
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          local-dir: dist/api/
+          # Son propre fichier d'état : le déploiement du front ne touche pas à ce dossier
+          server-dir: /domains/racequery.fr/public_html/api/

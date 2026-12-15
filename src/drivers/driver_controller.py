@@ -3,6 +3,7 @@ from flask import Blueprint, jsonify
 from drivers.services.driver_service import DriverService
 from drivers.services.driver_standing_service import DriverStandingService
 from drivers.services.driver_stat_service import DriverStatService
+from drivers.services.championship_evolution_service import ChampionshipEvolutionService
 
 driver_bp = Blueprint('drivers', __name__, url_prefix='/drivers')
 
@@ -42,3 +43,10 @@ def get_driver_season_results(year, id_driver):
     stats = service.get_driver_race_summary(id_driver)
 
     return jsonify(stats), HTTPStatus.OK
+
+@driver_bp.get("/<int:year>/championship-evolution")
+def get_championship_evolution(year):
+    service = ChampionshipEvolutionService(year)
+    data = service.get_driver_evolution()
+
+    return jsonify(data), HTTPStatus.OK
