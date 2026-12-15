@@ -107,6 +107,12 @@ class RaceService:
         return next((e for e in full_schedule if e['round'] == self.round), None)
 
 
+    def get_track_dominance(self):
+        """Tracé de la piste et temps par mini-secteur du meilleur tour de chaque pilote en qualif."""
+        data = load_json_file(f'data_cache/track_dominance/{self.season}', f"{self.season}_R{self.round}_TrackDominance.json")
+        return data or {"track": [], "drivers": []}
+
+
     def _build_stints(self, driver_laps: list, classified_laps: int) -> list:
         stints = []
         previous = None

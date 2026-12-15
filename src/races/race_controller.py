@@ -25,3 +25,8 @@ def get_session_result(session, season, round):
    session = service.get_session_results(session)
 
    return jsonify(session), HTTPStatus.OK
+
+
+@race_bp.get('/<int:season>/<int:round>/track-dominance')
+def get_track_dominance(season, round):
+   return jsonify(RaceService(season, round).get_track_dominance()), HTTPStatus.OK
