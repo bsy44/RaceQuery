@@ -8,12 +8,6 @@ class TeamStandingService:
         self.year = year
 
 
-    def _clean_val(self, val):
-        if val == 0 or val == 0.0:
-            return val
-        return None if str(val).lower() == "nan" or val is None else val
-
-
     def _format_constructor(self, row: dict) -> Team:
         return Team(
             constructorId=str(row.get("constructorId")),
