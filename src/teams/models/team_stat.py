@@ -1,3 +1,4 @@
+from drivers.models.driver_stat import _number
 from teams.models.team import Team
 
 
@@ -22,7 +23,7 @@ class TeamStats:
 
     def to_dict(self):
         return {
-            "Team": self.team.to_dict(),
+            "Team": self.team.to_dict() if self.team else None,
             "position": int(self.position),
             "win": str(self.win),
             "podium": int(self.podium),
@@ -33,7 +34,7 @@ class TeamStats:
             "sprint_podium": int(self.sprint_podium),
             "sprint_pole": int(self.sprint_pole),
             "points": str(self.points),
-            "avg_race_finish": float(self.avg_race_finish),
-            "avg_qualifying_finish": float(self.avg_qualifying_finish),
+            "avg_race_finish": _number(self.avg_race_finish, float),
+            "avg_qualifying_finish": _number(self.avg_qualifying_finish, float),
         }
 
