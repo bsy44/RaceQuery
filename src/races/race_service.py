@@ -107,6 +107,35 @@ class RaceService:
         return next((e for e in full_schedule if e['round'] == self.round), None)
 
 
+    def _build_stints(self, driver_laps: list, classified_laps: int) -> list:
+        stints = []
+        previous = None
+        for lap in sorted(driver_laps, key=lambda l: float(l["LapNumber"])):
+            number = int(float(lap["LapNumber"]))
+            # Un abandon laisse un dernier tour incomplet ; un disqualifié est classé à 0 tour
+            if classified_laps and number > classified_laps:
+                break
+
+            compound = lap.get("Compound")
+            if compound in (None, "", "nan", "None"):
+                compound = "UNKNOWN"
+            life = self._safe_float(lap.get("TyreLife"))
+
+            # Un passage par la voie des stands sans changer de pneus ouvre un relais dans les
+            # données, mais l'âge des pneus continue : ce n'est pas un arrêt
+            same_tyres = previous is not None and (
+                lap.get("Stint") == previous["stint"]
+                or (compound == previous["compound"] and life is not None
+                    and previous["life"] is not None and life == previous["life"] + 1)
+            )
+            if same_tyres:
+                stints[-1]["end"] = number
+            else:
+                stints.append({"compound": compound, "start": number, "end": number})
+            previous = {"stint": lap.get("Stint"), "compound": compound, "life": life}
+        return stints
+
+
     def get_session_results(self, session_id: str) -> dict:
         DEFAULT_INFO = {"driver": "N/A", "team": "", "team_id": "", "time": ""}
 
@@ -170,6 +199,11 @@ class RaceService:
                     }
         except:
             pass
+
+        laps_by_driver = {}
+        if "Race" in filename or filename.endswith("_Sprint.json"):
+            for lap in laps_raw:
+                laps_by_driver.setdefault(lap.get("Driver"), []).append(lap)
 
         results_formatted = []
         winner_time_ms = None
@@ -259,6 +293,7 @@ class RaceService:
                 "points": float(self._safe_float(row.get("Points")) or 0),
                 "status": status,
                 "tyre": row.get("Tyre"),
+                "stints": self._build_stints(laps_by_driver.get(row.get("Abbreviation"), []), current_laps),
             })
 
         results_formatted.sort(key=lambda x: x['position'] if x['position'] is not None else 999)
