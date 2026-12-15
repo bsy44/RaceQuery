@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from races.race_service import RaceService
 
@@ -35,6 +36,27 @@ class LapValuesTest(unittest.TestCase):
         laps = [{"LapNumber": "2.0", "LapTime_ms": "nan"}, {"LapNumber": "1.0", "LapTime_ms": "90000.0"},
                 {"LapNumber": "3.0", "LapTime_ms": "91000.0"}, {"LapNumber": "4.0", "LapTime_ms": "nan"}]
         self.assertEqual(RaceService(2025, 1)._lap_values(laps, 3, "LapTime_ms"), [90000.0, None, 91000.0])
+
+
+class SessionResultsTest(unittest.TestCase):
+    def test_time_column_and_grid_taken_from_ergast_when_missing(self):
+        def row(pos, driver, laps, time_ms, status, grid="nan"):
+            return {"Position": f"{pos}.0", "DriverId": driver, "Abbreviation": driver[:3].upper(),
+                    "Laps": f"{laps}.0", "Time_ms": time_ms, "Status": status, "GridPosition": grid}
+
+        race = {"results": [row(1, "russell", 58, "4986801.0", "Finished"),
+                            row(2, "antonelli", 58, "2974.0", "Finished", grid="5.0"),
+                            row(3, "hamilton", 57, "nan", "Lapped"),
+                            row(4, "alonso", 20, "nan", "Retired")],
+                "laps": []}
+        ergast = [{"round": "1", "driverId": "russell", "grid": "4"}, {"round": "2", "driverId": "hamilton", "grid": "1"}]
+        files = {"2025_R1_Race.json": race, "2025_race_results.json": ergast}
+        with patch("races.race_service.load_json_file", lambda _, name: files.get(name)):
+            results = RaceService(2025, 1).get_session_results("R")["results"]
+
+        self.assertEqual([r["time"] for r in results], ["1:23:06.801", "+ 2.974", "+ 1 Tour", "Retired"])
+        # Grille Ergast quand GridPosition manque (russell), celle de la séance sinon (antonelli)
+        self.assertEqual([r["evolution"] for r in results], [3, 3, 0, 0])
 
 
 if __name__ == "__main__":
