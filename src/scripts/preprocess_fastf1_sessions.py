@@ -59,6 +59,12 @@ def _load_with_fastf1(session, year, gp_round, session_name):
     }
 
 
+def session_path(year, gp_round, session_name):
+    """Chemin du fichier JSON d'une séance (le Sprint Shootout de 2023 devient SprintQualifying)."""
+    norm_name = "SprintQualifying" if "Shootout" in session_name else session_name.replace(' ', '')
+    return os.path.join(BASE_OUTPUT_DIR, str(year), f"{year}_R{gp_round}_{norm_name}.json")
+
+
 def preprocess_session(year, gp_round, session_name, session_date_utc, use_f1tv):
     print(f"   ⏳ Traitement de {session_name}...")
     try:
@@ -82,11 +88,7 @@ def preprocess_session(year, gp_round, session_name, session_date_utc, use_f1tv)
             print(f"      ⚠️ Aucune donnée disponible pour R{gp_round} {session_name} : fichier existant conservé.")
             return
 
-        norm_name = session_name.replace(' ', '')
-        if "Shootout" in session_name:
-            norm_name = "SprintQualifying"
-
-        save_json(BASE_OUTPUT_DIR, year, f"{year}_R{gp_round}_{norm_name}.json", session_data)
+        save_json(BASE_OUTPUT_DIR, year, os.path.basename(session_path(year, gp_round, session_name)), session_data)
 
     except (F1AuthError, RateLimitExceededError):
         # Erreurs bloquantes pour toutes les sessions suivantes : on arrête tout.

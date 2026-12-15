@@ -8,6 +8,7 @@ API Flask du site de statistiques F1 (le front Angular est dans `C:/Users/Boubac
 - `src/data_cache/` : données préparées, **versionnées dans git** (sessions, ergast, stats, track_dominance).
 - `src/scripts/preprocess_*.py` : génération des données. FastF1 exige un compte F1TV depuis octobre 2026 ; sans compte, la source de repli est OpenF1 (`scripts/services/openf1_service.py`, limité à ~30 requêtes/min, d'où des scripts longs : ~15-20 min par saison).
 - `src/data/fastf1_cache` et `src/data/openf1_cache` : caches non versionnés.
+- `src/scripts/auto_update.py` : lancé toutes les 30 min par GitHub Actions (`.github/workflows/auto-update.yml`, qui doit être sur `master` pour être planifié). 1 h après chaque séance, il génère les données manquantes et les pousse sur `devlop`.
 
 ## Commandes
 Le `.venv` n'a pas `fastf1` : utiliser le Python global (`~/AppData/Local/Programs/Python/Python311/python.exe`), avec `src` dans le `PYTHONPATH`.
