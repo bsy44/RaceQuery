@@ -63,19 +63,26 @@ def _lap_window(session_key, endpoint, num, lap):
     })
 
 
+def best_lap(laps, row):
+    """Meilleur tour du pilote. OpenF1 garde les tours annulés (limites de piste) : on écarte
+    ceux plus rapides que son meilleur temps officiel en Q1/Q2/Q3 (à 1 ms près)."""
+    official = [pd.Timedelta(row[q]).total_seconds() for q in ("Q1", "Q2", "Q3")
+                if row.get(q) not in (None, "", "NaT", "nan")]
+    floor = min(official) - 0.001 if official else 0
+    return min((lap for lap in laps if lap["lap_duration"] >= floor), key=lambda lap: lap["lap_duration"], default=None)
+
+
 def build_dominance(session_key, results):
     """results : lignes du fichier de session (ordre du classement)."""
-    best = {}
+    laps_by_driver = {}
     for lap in openf1_service._get("laps", session_key=session_key):
         if lap.get("lap_duration") and lap.get("date_start"):
-            num = lap["driver_number"]
-            if num not in best or lap["lap_duration"] < best[num]["lap_duration"]:
-                best[num] = lap
+            laps_by_driver.setdefault(lap["driver_number"], []).append(lap)
 
     drivers, track = [], None
     for row in results:
         num = int(float(row["DriverNumber"]))
-        lap = best.get(num)
+        lap = best_lap(laps_by_driver.get(num, []), row)
         if not lap:
             continue
         start, duration = _seconds(lap["date_start"]), lap["lap_duration"]
