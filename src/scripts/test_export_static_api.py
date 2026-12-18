@@ -16,6 +16,8 @@ class ExportStaticApiTest(unittest.TestCase):
                 self.assertTrue(os.path.exists(os.path.join(out, path)), path)
             with open(os.path.join(out, "races/2026/1/Q-results.json"), encoding="utf-8") as f:
                 self.assertEqual(json.load(f)["results"][0]["code"], "RUS")
+            with open(os.path.join(out, ".htaccess"), encoding="utf-8") as f:
+                self.assertIn(".ftp-deploy-sync-state.json", f.read())
 
 
 if __name__ == "__main__":
