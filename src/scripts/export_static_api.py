@@ -66,6 +66,8 @@ def export(output_dir=DEFAULT_OUTPUT):
     # Hostinger renvoie index.html (200) pour un chemin absent : ici, un fichier manquant doit être une 404
     with open(os.path.join(output_dir, ".htaccess"), "w", encoding="utf-8") as f:
         f.write("RewriteEngine Off\n")
+        # Fichier de suivi de FTP-Deploy-Action : liste tout le serveur, ne doit pas être public
+        f.write('<Files ".ftp-deploy-sync-state.json">\n  Require all denied\n</Files>\n')
     return failed
 
 
